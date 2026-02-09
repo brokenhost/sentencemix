@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>HTML Sentence Mixer</title>
+<style>
+body {
+    background:#111;
+    color:white;
+    font-family:Arial, sans-serif;
+    text-align:center;
+}
+video {
+    width:640px;
+    margin:10px;
+}
+button {
+    margin:4px;
+    padding:6px 10px;
+}
+#timeline {
+    display:flex;
+    justify-content:flex-start;
+    gap:6px;
+    overflow-x:auto;
+    border:1px solid #444;
+    padding:6px;
+}
+.clip {
+    background:#222;
+    border:1px solid #666;
+    padding:6px;
+    cursor:grab;
+    white-space:nowrap;
+}
+.clip:hover {
+    background:#333;
+}
+</style>
+</head>
+<body>
+
+<h2>HTML Sentence Mixer</h2>
+
+<input type="file" accept="video/*" id="videoInput"><br>
+
+<video id="video" controls></video><br>
+
+<button onclick="markIn()">Mark IN</button>
+<button onclick="markOut()">Mark OUT</button>
+<button onclick="addClip()">Add Clip</button>
+<button onclick="playSentence()">Play Sentence</button>
+
+<h3>Sentence Timeline</h3>
+<div id="timeline"></div>
+
+<script>
+const video = document.getElementById("video");
+const timeline = document.getElementById("timeline");
+
+let inPoint = 0;
+let outPoint = 0;
+let clips = [];
+
+const FPS = 30;
+
+document.getElementById("videoInput").onchange = e => {
+    video.src = URL.createObjectURL(e.target.files[0]);
+};
+
+function markIn() {
+    inPoint = video.currentTime;
+}
+
+function markOut() {
+    outPoint = video.currentTime;
+}
+
+function addClip() {
+    if (outPoint <= inPoint) return alert("OUT must be after IN");
+    clips.push({ start: inPoint, end: outPoint });
+    renderTimeline();
+}
+
+function renderTimeline() {
+    timeline.innerHTML = "";
+    clips.forEach((clip, i) => {
+        const div = document.createElement("div");
+        div.className = "clip";
+        div.draggable = true;
+        div.textContent = `${i+1}: ${clip.start.toFixed(2)} → ${clip.end.toFixed(2)}`;
+
+        div.ondragstart = e => e.dataTransfer.setData("i", i);
+        div.ondragover = e => e.preventDefault();
+        div.ondrop = e => {
+            const from = e.dataTransfer.getData("i");
+            const to = i;
+            [clips[from], clips[to]] = [clips[to], clips[from]];
+            renderTimeline();
+        };
+
+        timeline.appendChild(div);
+    });
+}
+
+async function playSentence() {
+    video.pause();
+    for (const clip of clips) {
+        await playClip(clip);
+    }
+}
+
+function playClip(clip) {
+    return new Promise(resolve => {
+        video.currentTime = clip.start;
+        video.play();
+
+        const check = () => {
+            if (video.currentTime >= clip.end) {
+                video.pause();
+                resolve();
+            } else {
+                requestAnimationFrame(check);
+            }
+        };
+        check();
+    });
+}
+
+/* Keyboard Controls */
+document.addEventListener("keydown", e => {
+    if (!video.src) return;
+
+    if (e.key === ",") {
+        video.currentTime -= 1 / FPS;
+    }
+    if (e.key === ".") {
+        video.currentTime += 1 / FPS;
+    }
+    if (e.key === "ArrowLeft") {
+        video.currentTime -= 1;
+    }
+    if (e.key === "ArrowRight") {
+        video.currentTime += 1;
+    }
+});
+</script>
+
+</body>
+</html>
